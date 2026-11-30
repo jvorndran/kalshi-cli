@@ -104,3 +104,5 @@ Use `kalshi commands --option-type integer` to find commands with numeric intege
 Use `commands --option-location path|query` to discover parameter locations offline; add `--option ticker` to scope the match to one flag. See the command contract.
 
 Discover list-capable public commands offline with `kalshi commands --option-csv`, optionally scoped by `--option tickers`. `--option-csv false` selects scalar inputs. See the command contract for composition and empty-result behavior.
+
+Use `commands --options ticker,start-ts,end-ts` to find commands supporting every listed flag offline, with existing filters and `--details`. See the command contract for validation and scope.

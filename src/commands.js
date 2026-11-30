@@ -433,6 +433,7 @@ export const CATALOG_DEFINITION = {
   summary: "List or filter the installed public GET commands as YAML without a request.",
   outputTooLargeHint: "Narrow --details with --group, --search, --option or other catalog filters.",
   options: [
+    stringOption("options", "options", "Keep commands supporting every comma-separated bare option name (maximum 100 inputs).", {csv: true, maxItems: 100}),
     booleanOption("option-csv", "option_csv", "Keep commands with comma-separated inputs (true) or scalar inputs (false); --option scopes the match."),
     booleanOption("details", "details", "Include each matching command's full offline schema, options and notes; narrow large results with catalog filters."),
     stringOption("group", "group", `Keep one exact top-level command group: ${commandGroups.join(", ")}.`, {
@@ -461,7 +462,14 @@ export const CATALOG_DEFINITION = {
     stringOption("option", "option", "Keep commands supporting this exact bare option name, such as ticker or cursor.", {
       enum: [...new Set(COMMANDS.flatMap(({options}) => options.map(({flag}) => flag)))]
     })
-  ]
+  ],
+  validate(values) {
+    if (values.options === undefined) return;
+    const flags = new Set(COMMANDS.flatMap(({options}) => options.map(({flag}) => flag)));
+    const requested = [...new Set(values.options.split(","))];
+    if (requested.some(flag => !flags.has(flag))) return "--options must contain exact bare option names from the installed catalog.";
+    values.options = requested.join(",");
+  }
 };
 
 export function rootHelp(version) {
@@ -484,10 +492,11 @@ export function rootHelp(version) {
   ].join("\n");
 }
 
-export function commandCatalog({group, search, option, pagination, result_type, required_option, result_key, exclude_option, option_search, option_choice, option_type, option_location, option_csv, details} = {}) {
+export function commandCatalog({group, search, option, options: requestedOptions, pagination, result_type, required_option, result_key, exclude_option, option_search, option_choice, option_type, option_location, option_csv, details} = {}) {
   const needle = search?.toLowerCase();
   const optionNeedle = option_search?.toLowerCase();
   const definitions = COMMANDS.filter(({path, name, summary, endpoint, options, resultType, resultKey}) =>
+    (requestedOptions === undefined || requestedOptions.split(",").every(flag => options.some(field => field.flag === flag))) &&
     (option_csv === undefined || options.some(field =>
       (option === undefined || field.flag === option) && Boolean(field.csv) === option_csv)) &&
     (option_location === undefined || options.some(field =>
@@ -511,10 +520,11 @@ export function commandCatalog({group, search, option, pagination, result_type, 
     schema_version: 1,
     command: "commands",
     ...(details ? {details: true} : {}),
-    ...(group === undefined && search === undefined && option === undefined && pagination === undefined && result_type === undefined && required_option === undefined && result_key === undefined && exclude_option === undefined && option_search === undefined && option_choice === undefined && option_type === undefined && option_location === undefined && option_csv === undefined ? {} : {filters: {
+    ...(group === undefined && search === undefined && option === undefined && requestedOptions === undefined && pagination === undefined && result_type === undefined && required_option === undefined && result_key === undefined && exclude_option === undefined && option_search === undefined && option_choice === undefined && option_type === undefined && option_location === undefined && option_csv === undefined ? {} : {filters: {
       ...(group === undefined ? {} : {group}),
       ...(search === undefined ? {} : {search}),
       ...(option === undefined ? {} : {option}),
+      ...(requestedOptions === undefined ? {} : {options: requestedOptions}),
       ...(pagination === undefined ? {} : {pagination}),
       ...(result_type === undefined ? {} : {result_type}),
       ...(required_option === undefined ? {} : {required_option}),
