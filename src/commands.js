@@ -179,6 +179,14 @@ const command = (path, summary, endpoint, resultKey, options = [], validate, res
 export const COMMANDS = [
   command(["exchange", "status"], "Get public exchange and trading availability.", "/exchange/status", "exchange_active", [], undefined, "boolean"),
   command(["exchange", "schedule"], "Get public trading hours and maintenance windows.", "/exchange/schedule", "schedule", [], undefined, "object"),
+  command(["flights", "availability"], "Inspect public flight disruption market availability and offered covers.", "/flight_disruption_markets/availability", "enabled", [], undefined, "boolean", {
+    outputTooLargeHint: "Flight availability has no narrowing options; retry later if the provider response exceeds the output limit.",
+    helpNotes: [
+      "One public GET returns enabled, covers, delay bases and thresholds, scheduling bounds, and departure countries.",
+      "An empty departure_countries list means every country is offered. Existing markets are unaffected.",
+      "This command does not look up flights, create markets, or determine a contract's resolution rules."
+    ]
+  }),
   command(["concerts", "availability"], "Inspect public concert market availability, covers, and metro show counts.", "/concert_cancellation_markets/availability", "metros", [
     stringOption("date-from", "date_from", "Count shows from this venue-local YYYY-MM-DD date; omitted counts from today."),
     stringOption("date-to", "date_to", "Count shows through this venue-local YYYY-MM-DD date, inclusive; omitted has no end.")

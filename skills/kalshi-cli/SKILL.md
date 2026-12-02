@@ -55,6 +55,8 @@ Use `kalshi` as a narrow evidence-retrieval tool. It exposes only a fixed set of
    - Do not map a Kalshi binary contract to a sportsbook spread, total, or moneyline unless the event identity, selected side, threshold, timing, and resolution rules are compatible.
    - Treat an empty result as no returned record for that query, not proof that no relevant contract exists.
 
+Use `kalshi flights availability` for public flight disruption market availability, offered covers, delay bases and thresholds, scheduling bounds and departure countries. It makes one unauthenticated GET with no request flags. Preserve all provider fields; an empty `departure_countries` list means every country is offered, and `count` is one even when `data.enabled` is false. Existing markets are unaffected. This command does not look up flights, create markets or establish contract resolution rules. See the command contract for the route and output limits.
+
 ## Failure handling
 
 Use the structured error code, command, endpoint, query, status, and hint. Correct local invocation errors before retrying. On `429`, leave retry timing caller controlled. On `401`, report that the supposedly public route may have changed; never add credentials. Preserve successful earlier evidence when a later page or historical lookup fails.

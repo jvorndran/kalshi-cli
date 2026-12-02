@@ -53,6 +53,7 @@ Do not construct a market ticker from a team name. Verify the returned title, pa
 | Family | Commands | Purpose |
 | --- | --- | --- |
 | Exchange | `exchange status`, `exchange schedule` | Inspect exchange availability, trading hours, and maintenance windows. |
+| Flights | `flights availability` | Inspect flight disruption market availability, covers, delay thresholds and scheduling bounds. |
 | Concerts | `concerts availability` | Inspect covers, metro show counts and availability with optional venue-local dates. |
 | Structured targets | `structured-targets`, `structured-targets get` | Discover target identities, details, and provider source IDs. |
 | Incentives | `incentives` | Discover public market reward programs by status, type, or exact description. |
@@ -64,6 +65,8 @@ Do not construct a market ticker from a team name. Verify the returned title, pa
 | Historical | `historical cutoff`, `historical markets`, `historical markets get`, `historical markets candlesticks`, `historical trades` | Find the live/archive boundary and retrieve archived public data. |
 
 Run `kalshi <command> --help` for exact options. The complete endpoint and flag contract is in the [command reference](skills/kalshi-cli/references/command-contract.md).
+
+Use `kalshi flights availability` to inspect public flight disruption market availability in one unauthenticated GET `/flight_disruption_markets/availability`. It accepts no request flags and preserves offered covers, delay bases, delay thresholds in minutes, scheduling bounds, departure countries and any additional provider fields. An empty `departure_countries` list means every country is offered. `count` is one even when `data.enabled` is false. This metadata concerns new market availability; existing markets are unaffected. The command does not look up flights, create markets or determine contract resolution rules. The [official API schema](https://docs.kalshi.com/openapi.yaml) defines these fields.
 
 Use `kalshi incentives --status active --type liquidity --limit 10` to inspect public market reward programs. Optional `--incentive-description` matches the provider's exact description. Each invocation makes one public GET `/incentive_programs`; the default page limit is 10 (1–10000). Read `data.next_cursor` and supply it as `--cursor` to continue. `count` describes `data.incentive_programs`; reward units, fixed-point strings, nulls, and unknown fields remain unchanged. This command only retrieves program metadata.
 
