@@ -11,6 +11,7 @@ The CLI uses the fixed base URL `https://external-api.kalshi.com/trade-api/v2`, 
 | `kalshi weather calibrations` | `/live_data/weather/{city}/calibrations` | `--city` | `calibrations[]`; complete provider timeline, Celsius offsets/reference, unchanged station order and precision |
 | `kalshi concerts availability` | `/concert_cancellation_markets/availability` | none | `metros[]`; optional validated venue-local date bounds, unchanged covers and availability |
 | `kalshi exchange schedule` | `/exchange/schedule` | none | `schedule` |
+| `kalshi flights availability` | `/flight_disruption_markets/availability` | none | `enabled` boolean; count one, unchanged covers, delay bases and bounds, scheduling bounds and departure countries |
 | `kalshi structured-targets` | `/structured_targets` | none | `structured_targets[]`; optional repeated IDs, type, competition, page-size10 (1–2000), explicit cursor |
 | `kalshi structured-targets get` | `/structured_targets/{structured_target_id}` | `--structured-target-id` | `structured_target`; unchanged metadata, count one |
 | `kalshi incentives` | `/incentive_programs` | none | `incentive_programs[]`; optional status/type/exact description, limit 10 (1–10000), explicit `data.next_cursor` continuation |
@@ -47,6 +48,8 @@ The CLI uses the fixed base URL `https://external-api.kalshi.com/trade-api/v2`, 
 | `kalshi historical trades` | `/historical/trades` | none | `trades[]` |
 
 Run `kalshi <command> --help` for the exact optional flags. The shell uses kebab-case flags and emits the API's documented snake_case query names in the output envelope.
+
+`flights availability` accepts no request flags and makes one unauthenticated GET. All provider fields, including empty lists, nulls and unknown fields, remain unchanged in `data`; `count` is one even when `enabled` is false. Delay thresholds and minimum lead time are in minutes; `max_days_ahead` is in days. An empty `departure_countries` list means every country is offered. Existing markets are unaffected. The command does not look up flights, create markets or establish resolution rules. It has no pagination or narrowing options; responses above the output limit fail atomically. See the [official schema](https://docs.kalshi.com/openapi.yaml).
 
 ## Discover a CFB contract
 

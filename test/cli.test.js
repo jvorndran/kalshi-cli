@@ -10,6 +10,98 @@ import {buildRequest, BASE_URL} from "../src/request.js";
 import {VERSION} from "../src/version.js";
 import {parseLosslessJson, renderYamlDocument} from "../src/yaml.js";
 
+test("flight availability preserves provider configuration with one public GET", async () => {
+  const body = {enabled: true, covers: ["cancelled", "delayed", "either"],
+    delay_bases: ["departure", "arrival"], delay_step_minutes: 30, max_delay_minutes: 360,
+    max_days_ahead: 180, min_lead_minutes: 120, departure_countries: ["US", "CA"],
+    future: {nullable: null, fixed_point: "0.12345678901234567890", zero: 0}};
+  const parsed = parseArguments(["flights", "availability"]);
+  let calls = 0;
+  const result = await executeRequest(parsed.definition, buildRequest(parsed.definition, parsed.values), {
+    fetchImpl: async (url, init) => {
+      calls += 1;
+      assert.equal(url, `${BASE_URL}/flight_disruption_markets/availability`);
+      assert.equal(init.method, "GET");
+      assert.equal(init.credentials, "omit");
+      assert.equal(init.redirect, "error");
+      assert.deepEqual(Object.keys(init.headers).sort(), ["accept", "user-agent"]);
+      assert.equal(init.body, undefined);
+      return jsonResponse(body);
+    }
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.count, 1);
+  assert.deepEqual(result.query, {});
+  assert.deepEqual(result.data, body);
+  const output = await invoke(["flights", "availability"], {fetchImpl: async () => jsonResponse(body)});
+  assert.equal(output.exitCode, 0, output.stderr);
+  assert.ok(output.stdout.endsWith(renderYamlDocument({data: body})));
+});
+
+test("flight availability plans offline, describes its contract and rejects request flags", async () => {
+  const offline = {fetchImpl: async () => assert.fail("must stay offline")};
+  const plan = await invoke(["plan", "flights", "availability"], offline);
+  assert.equal(plan.exitCode, 0, plan.stderr);
+  assert.match(plan.stdout, /endpoint: \/flight_disruption_markets\/availability\n/);
+  assert.match(plan.stdout, /query: \{\}/);
+  assert.match(plan.stdout, /source_url: https:\/\/external-api.kalshi.com\/trade-api\/v2\/flight_disruption_markets\/availability\n/);
+  const description = await invoke(["describe", "flights", "availability"], offline);
+  assert.equal(description.exitCode, 0, description.stderr);
+  assert.match(description.stdout, /result_key: enabled\nresult_type: boolean\n/);
+  assert.match(description.stdout, /options: \[\]/);
+  const catalog = await invoke(["commands", "--group", "flights"], offline);
+  assert.equal(catalog.exitCode, 0, catalog.stderr);
+  assert.match(catalog.stdout, /count: 1\ncommands:\n  - command: flights availability\n/);
+  const help = await invoke(["flights", "availability", "--help"], offline);
+  assert.equal(help.exitCode, 0);
+  assert.match(help.stdout, /Existing markets are unaffected/);
+  for (const flag of ["--limit=10", "--cursor=next", "--country=US", "--carrier=AA", "--cover=delayed",
+    "--all", "--api-key=unused", "--url=https://example.com", "--method=POST"]) {
+    const invalid = await invoke(["flights", "availability", flag], offline);
+    assert.equal(invalid.exitCode, 2, flag);
+    assert.equal(invalid.stdout, "");
+    assert.equal(yamlErrorCode(invalid.stderr), "unknown_option");
+  }
+});
+
+test("flight availability keeps disabled and unrestricted-country configurations intact", async () => {
+  const body = {enabled: false, covers: [], delay_bases: [], delay_step_minutes: 0,
+    max_delay_minutes: 0, max_days_ahead: 0, min_lead_minutes: 0, departure_countries: []};
+  const result = await invoke(["flights", "availability"], {fetchImpl: async () => jsonResponse(body)});
+  assert.equal(result.exitCode, 0, result.stderr);
+  assert.equal(result.stderr, "");
+  assert.match(result.stdout, /count: 1\n/);
+  assert.ok(result.stdout.endsWith(renderYamlDocument({data: body})));
+});
+
+test("flight availability fails atomically on invalid shapes, upstream errors and oversized output", async () => {
+  for (const body of [{}, {enabled: null}, {enabled: "false"}, {enabled: []}]) {
+    const invalid = await invoke(["flights", "availability"], {fetchImpl: async () => jsonResponse(body)});
+    assert.equal(invalid.exitCode, 1);
+    assert.equal(invalid.stdout, "");
+    assert.equal(yamlErrorCode(invalid.stderr), "upstream_shape_error");
+  }
+  for (const status of [401, 429, 500]) {
+    let calls = 0;
+    const failed = await invoke(["flights", "availability"], {fetchImpl: async () => {
+      calls += 1;
+      return jsonResponse({message: "Unavailable"}, {status});
+    }});
+    assert.equal(calls, 1);
+    assert.equal(failed.exitCode, 1);
+    assert.equal(failed.stdout, "");
+    assert.equal(yamlErrorCode(failed.stderr), "kalshi_http_error");
+  }
+  const large = await invoke(["flights", "availability"], {
+    fetchImpl: async () => jsonResponse({enabled: true, future: "x".repeat(MAX_OUTPUT_BYTES)})
+  });
+  assert.equal(large.exitCode, 1);
+  assert.equal(large.stdout, "");
+  assert.equal(yamlErrorCode(large.stderr), "output_too_large");
+  assert.match(large.stderr, /Flight availability has no narrowing options/);
+  assert.doesNotMatch(large.stderr, /smaller --limit/);
+});
+
 test("catalog discovers public commands by an exact supported option offline", async () => {
   const options = {fetchImpl: async () => assert.fail("catalog must not fetch")};
   for (const flag of [...new Set(COMMANDS.flatMap(({options}) => options.map(({flag}) => flag)))]) {
@@ -915,6 +1007,7 @@ test("all commands resolve to the fixed endpoint and response contract", async (
   const cases = [
     [["exchange", "status"], "/exchange/status", "boolean"],
     [["exchange", "schedule"], "/exchange/schedule", "object"],
+    [["flights", "availability"], "/flight_disruption_markets/availability", "boolean"],
     [["concerts", "availability"], "/concert_cancellation_markets/availability", "array"],
     [["weather", "--city", "miami", "--last-sec", "60"], "/live_data/weather/miami", "array"],
     [["weather", "availability"], "/weather_point_markets/availability", "boolean"],
@@ -1887,11 +1980,12 @@ test("catalog result type rejects malformed values without fetching", async () =
 });
 
 
-test("catalog boolean results discover exchange and weather availability and document the type", async () => {
+test("catalog boolean results discover exchange, flight and weather availability and document the type", async () => {
   const options = {fetchImpl: async () => assert.fail("must not fetch")};
   const result = await invoke(["commands", "--result-type", "boolean"], options);
   assert.equal(result.exitCode, 0, result.stderr);
-  assert.match(result.stdout, /count: 2\ncommands:\n  - command: exchange status\n/);
+  assert.match(result.stdout, /count: 3\ncommands:\n  - command: exchange status\n/);
+  assert.match(result.stdout, /  - command: flights availability\n/);
   assert.match(result.stdout, /  - command: weather availability\n/);
   assert.match(result.stdout, /  result_type: boolean\n/);
   const help = await invoke(["commands", "--help"], options);
