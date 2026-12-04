@@ -108,3 +108,5 @@ Use `commands --option-location path|query` to discover parameter locations offl
 Discover list-capable public commands offline with `kalshi commands --option-csv`, optionally scoped by `--option tickers`. `--option-csv false` selects scalar inputs. See the command contract for composition and empty-result behavior.
 
 Use `commands --options ticker,start-ts,end-ts` to find commands supporting every listed flag offline, with existing filters and `--details`. See the command contract for validation and scope.
+
+Discover explicit CLI option defaults offline with `kalshi commands --option-default`, optionally scoped by `--option limit`. Use `--option-default false` for options without a CLI default. See the command contract for composition and provider-default distinctions.

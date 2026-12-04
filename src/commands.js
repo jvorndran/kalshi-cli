@@ -442,6 +442,7 @@ export const CATALOG_DEFINITION = {
   outputTooLargeHint: "Narrow --details with --group, --search, --option or other catalog filters.",
   options: [
     stringOption("options", "options", "Keep commands supporting every comma-separated bare option name (maximum 100 inputs).", {csv: true, maxItems: 100}),
+    booleanOption("option-default", "option_default", "Keep commands with an explicit CLI option default (true) or without one (false); --option scopes the match."),
     booleanOption("option-csv", "option_csv", "Keep commands with comma-separated inputs (true) or scalar inputs (false); --option scopes the match."),
     booleanOption("details", "details", "Include each matching command's full offline schema, options and notes; narrow large results with catalog filters."),
     stringOption("group", "group", `Keep one exact top-level command group: ${commandGroups.join(", ")}.`, {
@@ -500,11 +501,13 @@ export function rootHelp(version) {
   ].join("\n");
 }
 
-export function commandCatalog({group, search, option, options: requestedOptions, pagination, result_type, required_option, result_key, exclude_option, option_search, option_choice, option_type, option_location, option_csv, details} = {}) {
+export function commandCatalog({group, search, option, options: requestedOptions, pagination, result_type, required_option, result_key, exclude_option, option_search, option_choice, option_type, option_location, option_csv, option_default, details} = {}) {
   const needle = search?.toLowerCase();
   const optionNeedle = option_search?.toLowerCase();
   const definitions = COMMANDS.filter(({path, name, summary, endpoint, options, resultType, resultKey}) =>
     (requestedOptions === undefined || requestedOptions.split(",").every(flag => options.some(field => field.flag === flag))) &&
+    (option_default === undefined || options.some(field =>
+      (option === undefined || field.flag === option) && (field.defaultValue !== undefined) === option_default)) &&
     (option_csv === undefined || options.some(field =>
       (option === undefined || field.flag === option) && Boolean(field.csv) === option_csv)) &&
     (option_location === undefined || options.some(field =>
@@ -528,7 +531,7 @@ export function commandCatalog({group, search, option, options: requestedOptions
     schema_version: 1,
     command: "commands",
     ...(details ? {details: true} : {}),
-    ...(group === undefined && search === undefined && option === undefined && requestedOptions === undefined && pagination === undefined && result_type === undefined && required_option === undefined && result_key === undefined && exclude_option === undefined && option_search === undefined && option_choice === undefined && option_type === undefined && option_location === undefined && option_csv === undefined ? {} : {filters: {
+    ...(group === undefined && search === undefined && option === undefined && requestedOptions === undefined && pagination === undefined && result_type === undefined && required_option === undefined && result_key === undefined && exclude_option === undefined && option_search === undefined && option_choice === undefined && option_type === undefined && option_location === undefined && option_csv === undefined && option_default === undefined ? {} : {filters: {
       ...(group === undefined ? {} : {group}),
       ...(search === undefined ? {} : {search}),
       ...(option === undefined ? {} : {option}),
@@ -542,7 +545,8 @@ export function commandCatalog({group, search, option, options: requestedOptions
       ...(option_choice === undefined ? {} : {option_choice}),
       ...(option_type === undefined ? {} : {option_type}),
       ...(option_location === undefined ? {} : {option_location}),
-      ...(option_csv === undefined ? {} : {option_csv})
+      ...(option_csv === undefined ? {} : {option_csv}),
+      ...(option_default === undefined ? {} : {option_default})
     }}),
     count: definitions.length,
     commands: details ? definitions.map(describeCommand)
