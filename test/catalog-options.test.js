@@ -14,6 +14,43 @@ async function invoke(flags) {
   return {exitCode, stdout, stderr};
 }
 
+test("default discovery distinguishes explicit defaults from optional inputs", async () => {
+  const result = await invoke(["--option=limit", "--option-default"]);
+  const expected = COMMANDS.filter(({options}) => options.some(field => field.flag === "limit" && field.defaultValue !== undefined));
+  assert.ok(expected.length > 0);
+  assert.equal(result.exitCode, 0); assert.equal(result.stderr, "");
+  assert.equal(result.stdout, renderYamlDocument({schema_version: 1, command: "commands",
+    filters: {option: "limit", option_default: true}, count: expected.length,
+    commands: expected.map(({name, summary, endpoint}) => ({command: name, summary, endpoint}))}));
+  assert.deepEqual(await invoke(["--option=limit", "--no-option-default"]),
+    await invoke(["--option=limit", "--option-default=false"]));
+  assert.equal(commandCatalog({option: "ticker", option_default: true}).count, 0);
+  assert.ok(commandCatalog({option: "ticker", option_default: false}).count > 0);
+  for (const value of [true, false]) {
+    const catalog = commandCatalog({option_default: value});
+    assert.ok(catalog.count > 0);
+    assert.ok(!catalog.commands.some(row => row.command === "exchange status"));
+    assert.deepEqual(catalog.commands.map(row => row.command), COMMANDS.filter(({options}) =>
+      options.some(field => (field.defaultValue !== undefined) === value)).map(row => row.name));
+  }
+});
+
+test("default discovery composes with detailed catalog and validates without requests", async () => {
+  const selected = COMMANDS.filter(({path, options}) => path[0] === "historical" &&
+    options.some(field => field.flag === "limit" && field.defaultValue !== undefined));
+  assert.ok(selected.length > 0);
+  const result = await invoke(["--group=historical", "--option=limit", "--option-default", "--details"]);
+  assert.equal(result.exitCode, 0); assert.equal(result.stderr, "");
+  assert.equal(result.stdout, renderYamlDocument({schema_version: 1, command: "commands", details: true,
+    filters: {group: "historical", option: "limit", option_default: true}, count: selected.length,
+    commands: selected.map(describeCommand)}));
+  for (const [flags, code] of [[["--option-default=maybe"], "invalid_argument"],
+    [["--option-default", "--no-option-default"], "duplicate_option"]]) {
+    const invalid = await invoke(flags);
+    assert.equal(invalid.exitCode, 2); assert.equal(invalid.stdout, ""); assert.ok(invalid.stderr.includes(`code: ${code}`));
+  }
+});
+
 test("option sets require every named option and preserve catalog order", async () => {
   const selected = COMMANDS.filter(({options}) => ["ticker", "start-ts", "end-ts"].every(
     flag => options.some(option => option.flag === flag)));
