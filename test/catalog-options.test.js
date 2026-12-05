@@ -94,3 +94,38 @@ test("option sets validate locally and remain catalog-only", async () => {
   });
   assert.equal(code, 2); assert.equal(stdout, ""); assert.match(stderr, /unknown_option/);
 });
+
+test("any-option discovery returns a stable union and composes with all-option filters", async () => {
+  const selected = COMMANDS.filter(({options}) => options.some(field => ["ticker", "event-ticker"].includes(field.flag)));
+  assert.ok(selected.length > commandCatalog({option: "ticker"}).count);
+  const result = await invoke(["--any-options= ticker, event-ticker ,ticker"]);
+  assert.equal(result.exitCode, 0); assert.equal(result.stderr, "");
+  assert.equal(result.stdout, renderYamlDocument({schema_version: 1, command: "commands",
+    filters: {any_options: "ticker,event-ticker"}, count: selected.length,
+    commands: selected.map(({name, summary, endpoint}) => ({command: name, summary, endpoint}))}));
+  const scoped = selected.filter(({path, options}) => path[0] === "historical" &&
+    options.some(f => f.flag === "cursor") && !options.some(f => f.flag === "start-ts"));
+  assert.ok(scoped.length > 0);
+  const detailed = await invoke(["--any-options=ticker,event-ticker", "--options=cursor", "--group=historical", "--exclude-option=start-ts", "--details"]);
+  assert.equal(detailed.exitCode, 0); assert.equal(detailed.stderr, "");
+  assert.equal(detailed.stdout, renderYamlDocument({schema_version: 1, command: "commands", details: true,
+    filters: {group: "historical", options: "cursor", any_options: "ticker,event-ticker", exclude_option: "start-ts"},
+    count: scoped.length, commands: scoped.map(describeCommand)}));
+  assert.equal(commandCatalog({any_options: "ticker,depth", option: "depth", option_type: "integer"}).count, 1);
+});
+
+test("any-option sets validate offline and never reach provider commands", async () => {
+  for (const value of ["", " ", ",ticker", "ticker,", "ticker,,depth", "unknown", "Ticker", "--ticker", "ticker,unknown", Array(101).fill("ticker").join(",")]) {
+    const result = await invoke([`--any-options=${value}`]);
+    assert.equal(result.exitCode, 2, value); assert.equal(result.stdout, ""); assert.match(result.stderr, /error:/);
+  }
+  const duplicate = await invoke(["--any-options=ticker", "--any-options=depth"]);
+  assert.equal(duplicate.exitCode, 2); assert.match(duplicate.stderr, /duplicate_option/);
+  assert.match((await invoke(["--help"])).stdout, /--any-options/);
+  let stdout = "", stderr = "";
+  const code = await runCli(["markets", "--any-options=ticker"], {
+    fetchImpl: async () => assert.fail("invalid options must not fetch"),
+    stdout: {write(v) { stdout += v; }}, stderr: {write(v) { stderr += v; }}
+  });
+  assert.equal(code, 2); assert.equal(stdout, ""); assert.match(stderr, /unknown_option/);
+});

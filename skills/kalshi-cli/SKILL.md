@@ -110,3 +110,5 @@ Discover list-capable public commands offline with `kalshi commands --option-csv
 Use `commands --options ticker,start-ts,end-ts` to find commands supporting every listed flag offline, with existing filters and `--details`. See the command contract for validation and scope.
 
 Discover explicit CLI option defaults offline with `kalshi commands --option-default`, optionally scoped by `--option limit`. Use `--option-default false` for options without a CLI default. See the command contract for composition and provider-default distinctions.
+
+Use `kalshi commands --any-options ticker,event-ticker` for offline discovery of commands accepting at least one listed option. It composes with `--options` (every listed option), other catalog filters and `--details`; see the command contract.
