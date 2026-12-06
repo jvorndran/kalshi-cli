@@ -129,3 +129,40 @@ test("any-option sets validate offline and never reach provider commands", async
   });
   assert.equal(code, 2); assert.equal(stdout, ""); assert.match(stderr, /unknown_option/);
 });
+
+test("excluded option sets omit every listed flag and compose with positive sets offline", async () => {
+  const selected = COMMANDS.filter(({options}) => !options.some(f => ["ticker", "event-ticker"].includes(f.flag)));
+  assert.ok(selected.some(c => c.options.length === 0));
+  assert.ok(selected.length < COMMANDS.length);
+  const result = await invoke(["--exclude-options= ticker, event-ticker ,ticker"]);
+  assert.equal(result.exitCode, 0); assert.equal(result.stderr, "");
+  assert.equal(result.stdout, renderYamlDocument({schema_version: 1, command: "commands",
+    filters: {exclude_options: "ticker,event-ticker"}, count: selected.length,
+    commands: selected.map(({name, summary, endpoint}) => ({command: name, summary, endpoint}))}));
+  const scoped = selected.filter(({path, options}) => path[0] === "collections" && options.some(f => f.flag === "limit"));
+  assert.ok(scoped.length > 0);
+  const detailed = await invoke(["--exclude-options=ticker,event-ticker", "--any-options=limit,depth", "--options=limit", "--group=collections", "--details"]);
+  assert.equal(detailed.exitCode, 0, detailed.stderr);
+  assert.equal(detailed.stdout, renderYamlDocument({schema_version: 1, command: "commands", details: true,
+    filters: {group: "collections", options: "limit", any_options: "limit,depth", exclude_options: "ticker,event-ticker"},
+    count: scoped.length, commands: scoped.map(describeCommand)}));
+  assert.equal(commandCatalog({exclude_options: "ticker", option: "ticker"}).count, 0);
+  assert.deepEqual(commandCatalog({exclude_options: "ticker"}).commands, commandCatalog({exclude_option: "ticker"}).commands);
+  assert.deepEqual(commandCatalog({exclude_options: "ticker", exclude_option: "event-ticker"}).commands, selected.map(({name, summary, endpoint}) => ({command: name, summary, endpoint})));
+});
+
+test("excluded option sets reject invalid values and provider usage before fetching", async () => {
+  for (const value of ["", " ", ",ticker", "ticker,", "ticker,,depth", "unknown", "Ticker", "--ticker", "ticker,unknown", Array(101).fill("ticker").join(",")]) {
+    const r = await invoke([`--exclude-options=${value}`]);
+    assert.equal(r.exitCode, 2, value); assert.equal(r.stdout, ""); assert.match(r.stderr, /error:/);
+  }
+  const duplicate = await invoke(["--exclude-options=ticker", "--exclude-options=depth"]);
+  assert.equal(duplicate.exitCode, 2); assert.match(duplicate.stderr, /duplicate_option/);
+  assert.match((await invoke(["--help"])).stdout, /--exclude-options/);
+  let stdout = "", stderr = "";
+  const code = await runCli(["markets", "--exclude-options=ticker"], {
+    fetchImpl: async () => assert.fail("must not fetch"),
+    stdout: {write(v) { stdout += v; }}, stderr: {write(v) { stderr += v; }}
+  });
+  assert.equal(code, 2); assert.equal(stdout, ""); assert.match(stderr, /unknown_option/);
+});
