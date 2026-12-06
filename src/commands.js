@@ -441,6 +441,7 @@ export const CATALOG_DEFINITION = {
   summary: "List or filter the installed public GET commands as YAML without a request.",
   outputTooLargeHint: "Narrow --details with --group, --search, --option or other catalog filters.",
   options: [
+    stringOption("exclude-options", "exclude_options", "Keep commands supporting none of the comma-separated bare option names (maximum 100 inputs).", {csv: true, maxItems: 100}),
     stringOption("any-options", "any_options", "Keep commands supporting at least one comma-separated bare option name (maximum 100 inputs).", {csv: true, maxItems: 100}),
     stringOption("options", "options", "Keep commands supporting every comma-separated bare option name (maximum 100 inputs).", {csv: true, maxItems: 100}),
     booleanOption("option-default", "option_default", "Keep commands with an explicit CLI option default (true) or without one (false); --option scopes the match."),
@@ -475,7 +476,7 @@ export const CATALOG_DEFINITION = {
   ],
   validate(values) {
     const flags = new Set(COMMANDS.flatMap(({options}) => options.map(({flag}) => flag)));
-    for (const key of ["options", "any_options"]) {
+    for (const key of ["options", "any_options", "exclude_options"]) {
       if (values[key] === undefined) continue;
       const requested = [...new Set(values[key].split(","))];
       if (requested.some(flag => !flags.has(flag))) return `--${key.replaceAll("_", "-")} must contain exact bare option names from the installed catalog.`;
@@ -504,10 +505,11 @@ export function rootHelp(version) {
   ].join("\n");
 }
 
-export function commandCatalog({group, search, option, options: requestedOptions, any_options, pagination, result_type, required_option, result_key, exclude_option, option_search, option_choice, option_type, option_location, option_csv, option_default, details} = {}) {
+export function commandCatalog({group, search, option, options: requestedOptions, any_options, exclude_options, pagination, result_type, required_option, result_key, exclude_option, option_search, option_choice, option_type, option_location, option_csv, option_default, details} = {}) {
   const needle = search?.toLowerCase();
   const optionNeedle = option_search?.toLowerCase();
   const definitions = COMMANDS.filter(({path, name, summary, endpoint, options, resultType, resultKey}) =>
+    (exclude_options === undefined || !exclude_options.split(",").some(flag => options.some(field => field.flag === flag))) &&
     (any_options === undefined || any_options.split(",").some(flag => options.some(field => field.flag === flag))) &&
     (requestedOptions === undefined || requestedOptions.split(",").every(flag => options.some(field => field.flag === flag))) &&
     (option_default === undefined || options.some(field =>
@@ -535,12 +537,13 @@ export function commandCatalog({group, search, option, options: requestedOptions
     schema_version: 1,
     command: "commands",
     ...(details ? {details: true} : {}),
-    ...(group === undefined && search === undefined && option === undefined && requestedOptions === undefined && any_options === undefined && pagination === undefined && result_type === undefined && required_option === undefined && result_key === undefined && exclude_option === undefined && option_search === undefined && option_choice === undefined && option_type === undefined && option_location === undefined && option_csv === undefined && option_default === undefined ? {} : {filters: {
+    ...(group === undefined && search === undefined && option === undefined && requestedOptions === undefined && any_options === undefined && exclude_options === undefined && pagination === undefined && result_type === undefined && required_option === undefined && result_key === undefined && exclude_option === undefined && option_search === undefined && option_choice === undefined && option_type === undefined && option_location === undefined && option_csv === undefined && option_default === undefined ? {} : {filters: {
       ...(group === undefined ? {} : {group}),
       ...(search === undefined ? {} : {search}),
       ...(option === undefined ? {} : {option}),
       ...(requestedOptions === undefined ? {} : {options: requestedOptions}),
       ...(any_options === undefined ? {} : {any_options}),
+      ...(exclude_options === undefined ? {} : {exclude_options}),
       ...(pagination === undefined ? {} : {pagination}),
       ...(result_type === undefined ? {} : {result_type}),
       ...(required_option === undefined ? {} : {required_option}),
