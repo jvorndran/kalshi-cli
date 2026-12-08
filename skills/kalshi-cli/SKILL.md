@@ -116,3 +116,5 @@ Use `kalshi commands --any-options ticker,event-ticker` for offline discovery of
 Use `kalshi commands --exclude-options ticker,event-ticker` to discover commands accepting none of the listed options. It intersects with positive option sets and other catalog filters; see the command contract.
 
 Use `kalshi commands --min-options 1 --max-options 4` for offline discovery by defined request-option count; `--max-options 0` finds commands without request options. See the command contract for bounds and composition.
+
+Use `kalshi commands --endpoint /markets` for offline lookup by exact installed API endpoint template. Keep placeholders for detail routes; see the command contract for validation and filter composition.
