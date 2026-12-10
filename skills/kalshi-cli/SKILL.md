@@ -118,3 +118,5 @@ Use `kalshi commands --exclude-options ticker,event-ticker` to discover commands
 Use `kalshi commands --min-options 1 --max-options 4` for offline discovery by defined request-option count; `--max-options 0` finds commands without request options. See the command contract for bounds and composition.
 
 Use `kalshi commands --endpoint /markets` for offline lookup by exact installed API endpoint template. Keep placeholders for detail routes; see the command contract for validation and filter composition.
+
+Discover schemas by explicit required-input counts with `kalshi commands --min-required-options N --max-required-options N`. Zero required flags can still have conditional requirements; see the command contract.
