@@ -14,6 +14,57 @@ async function invoke(flags) {
   return {exitCode, stdout, stderr};
 }
 
+test("required-option counts distinguish input-free schemas from optional inputs offline", async () => {
+  for (const [flags, minimum, maximum, filters] of [
+    [["--max-required-options=0"], 0, 0, {max_required_options: 0}],
+    [["--min-required-options=2"], 2, Infinity, {min_required_options: 2}],
+    [["--min-required-options=1", "--max-required-options=1"], 1, 1, {min_required_options: 1, max_required_options: 1}],
+    [["--min-required-options=1000"], 1000, Infinity, {min_required_options: 1000}]
+  ]) {
+    const selected = COMMANDS.filter(c => {
+      const count = c.options.filter(field => field.required === true).length;
+      return count >= minimum && count <= maximum;
+    });
+    const r = await invoke(flags);
+    assert.equal(r.exitCode, 0); assert.equal(r.stderr, "");
+    assert.equal(r.stdout, renderYamlDocument({schema_version: 1, command: "commands", filters,
+      count: selected.length, commands: selected.map(({name, summary, endpoint}) => ({command: name, summary, endpoint}))}));
+  }
+  const zero = commandCatalog({max_required_options: 0}).commands.map(c => c.command);
+  assert.ok(zero.includes("exchange status"));
+  assert.ok(zero.includes("markets"));
+  // Series has a conditional filter requirement, not an individually required flag.
+  assert.ok(zero.includes("series"));
+  assert.ok(!zero.includes("markets get"));
+});
+
+test("required-option counts compose with all-option bounds and validate before any request", async () => {
+  const selected = COMMANDS.filter(c => c.path[0] === "historical" && c.options.length <= 4 &&
+    c.options.filter(field => field.required === true).length === 1 && c.options.some(f => f.flag === "ticker"));
+  assert.ok(selected.length > 0);
+  const r = await invoke(["--group=historical", "--option=ticker", "--max-options=4",
+    "--min-required-options=1", "--max-required-options=1", "--details"]);
+  assert.equal(r.exitCode, 0); assert.equal(r.stderr, "");
+  assert.equal(r.stdout, renderYamlDocument({schema_version: 1, command: "commands", details: true,
+    filters: {group: "historical", option: "ticker", max_options: 4, min_required_options: 1, max_required_options: 1},
+    count: selected.length, commands: selected.map(describeCommand)}));
+  for (const flags of [["--min-required-options=2", "--max-required-options=1"],
+    ["--min-required-options=-1"], ["--max-required-options=0.5"], ["--min-required-options=NaN"],
+    ["--max-required-options=9007199254740992"], ["--min-required-options="],
+    ["--max-required-options=0", "--max-required-options=1"]]) {
+    const invalid = await invoke(flags);
+    assert.equal(invalid.exitCode, 2); assert.equal(invalid.stdout, ""); assert.match(invalid.stderr, /error:/);
+  }
+  assert.match((await invoke(["--help"])).stdout, /--min-required-options/);
+  assert.match((await invoke(["--help"])).stdout, /--max-required-options/);
+  let stdout = "", stderr = "";
+  const code = await runCli(["markets", "--max-required-options=0"], {
+    fetchImpl: async () => assert.fail("catalog flags must not reach a provider request"),
+    stdout: {write(v) { stdout += v; }}, stderr: {write(v) { stderr += v; }}
+  });
+  assert.equal(code, 2); assert.equal(stdout, ""); assert.match(stderr, /unknown_option/);
+});
+
 test("option-count bounds discover simple and complex commands offline", async () => {
   for (const [flags, minimum, maximum] of [
     [["--max-options=0"], 0, 0], [["--min-options=5"], 5, Infinity],
