@@ -120,3 +120,5 @@ Use `kalshi commands --min-options 1 --max-options 4` for offline discovery by d
 Use `kalshi commands --endpoint /markets` for offline lookup by exact installed API endpoint template. Keep placeholders for detail routes; see the command contract for validation and filter composition.
 
 Discover schemas by explicit required-input counts with `kalshi commands --min-required-options N --max-required-options N`. Zero required flags can still have conditional requirements; see the command contract.
+
+Use `kalshi commands --option ticker --option-required false` to discover commands where ticker is optional. Use `--option-required` for explicitly required flags, or `--no-option-required` for optional flags. Without `--option`, any option of the requested kind qualifies; commands with no options match neither value. This offline filter intersects with all catalog filters and `--details`, preserves catalog order and records `filters.option_required`, including false. It describes explicit schema requirements only; conditional rules still apply, so `series` can match optional inputs while requiring a discovery filter.
