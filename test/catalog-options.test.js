@@ -14,6 +14,51 @@ async function invoke(flags) {
   return {exitCode, stdout, stderr};
 }
 
+test("option requirement discovery distinguishes optional flags and scopes to one input", async () => {
+  for (const value of [true, false]) {
+    for (const option of [undefined, "ticker"]) {
+      const selected = COMMANDS.filter(({options}) => options.some(field =>
+        (option === undefined || field.flag === option) && (field.required === true) === value));
+      assert.ok(selected.length > 0);
+      const result = await invoke([`--option-required=${value}`, ...(option ? [`--option=${option}`] : [])]);
+      assert.equal(result.exitCode, 0); assert.equal(result.stderr, "");
+      assert.equal(result.stdout, renderYamlDocument({schema_version: 1, command: "commands",
+        filters: {...(option ? {option} : {}), option_required: value}, count: selected.length,
+        commands: selected.map(({name, summary, endpoint}) => ({command: name, summary, endpoint}))}));
+      assert.ok(!selected.some(c => c.options.length === 0));
+    }
+  }
+  assert.deepEqual(await invoke(["--option=ticker", "--no-option-required"]),
+    await invoke(["--option=ticker", "--option-required=false"]));
+  assert.deepEqual(commandCatalog({option: "ticker", option_required: true}).commands,
+    commandCatalog({required_option: "ticker"}).commands);
+  const result = await invoke(["--option=ticker", "--option-required", "--group=markets", "--details"]);
+  const selected = COMMANDS.filter(({path, options}) => path[0] === "markets" &&
+    options.some(f => f.flag === "ticker" && f.required === true));
+  assert.ok(selected.length > 0);
+  assert.equal(result.stdout, renderYamlDocument({schema_version: 1, command: "commands", details: true,
+    filters: {group: "markets", option: "ticker", option_required: true}, count: selected.length,
+    commands: selected.map(describeCommand)}));
+  assert.equal(commandCatalog({option: "ticker", required_option: "ticker", option_required: false}).count, 0);
+  assert.ok(commandCatalog({option_required: false}).commands.some(c => c.command === "series"));
+});
+
+test("option requirement filters validate offline and remain catalog-only", async () => {
+  for (const [flags, code] of [[["--option-required=maybe"], "invalid_argument"],
+    [["--option-required", "--no-option-required"], "duplicate_option"]]) {
+    const result = await invoke(flags);
+    assert.equal(result.exitCode, 2); assert.equal(result.stdout, "");
+    assert.ok(result.stderr.includes(`code: ${code}`));
+  }
+  assert.match((await invoke(["--help"])).stdout, /--option-required/);
+  let stdout = "", stderr = "";
+  const code = await runCli(["markets", "--option-required"], {
+    fetchImpl: async () => assert.fail("catalog flags must not fetch"),
+    stdout: {write(v) { stdout += v; }}, stderr: {write(v) { stderr += v; }}
+  });
+  assert.equal(code, 2); assert.equal(stdout, ""); assert.match(stderr, /unknown_option/);
+});
+
 test("required-option counts distinguish input-free schemas from optional inputs offline", async () => {
   for (const [flags, minimum, maximum, filters] of [
     [["--max-required-options=0"], 0, 0, {max_required_options: 0}],
