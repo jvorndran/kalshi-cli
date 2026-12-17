@@ -1015,6 +1015,7 @@ test("all commands resolve to the fixed endpoint and response contract", async (
     [["structured-targets"], "/structured_targets", "array"],
     [["structured-targets", "get", "--structured-target-id", "MILESTONE"], "/structured_targets/MILESTONE", "object"],
     [["incentives"], "/incentive_programs", "array"],
+    [["incentives", "schedules"], "/incentive_schedules", "array"],
     [["milestones"], "/milestones", "array"],
     [["milestones", "get", "--milestone-id", "MILESTONE"], "/milestones/MILESTONE", "object"],
     [["milestones", "game-stats", "--milestone-id", "MILESTONE"], "/live_data/milestone/MILESTONE/game_stats", "object"],

@@ -244,6 +244,14 @@ export const COMMANDS = [
   ], undefined, "array", {
     helpNotes: ["One public GET per page; pass data.next_cursor explicitly with --cursor to continue."]
   }),
+  command(["incentives", "schedules"], "Inspect recurring public market incentive schedules.", "/incentive_schedules", "schedules", [], undefined, "array", {
+    outputTooLargeHint: "This endpoint is unpaginated and has no request filters; retry later if the schedule listing exceeds the output limit.",
+    helpNotes: [
+      "One unauthenticated GET with no query parameters, pagination or polling.",
+      "Terms are anticipated unless all_markets is true. Reward values are in centi-cents; window_days 0 means a one-time reward through market close.",
+      "An empty event_ticker covers the whole series; ends null means no end. All provider values remain unchanged in data."
+    ]
+  }),
   command(["milestones"], "Discover public milestones and their related events.", "/milestones", "milestones", [
     pageLimitOption("milestones", {min: 1, max: 200}),
     cursorOption,
