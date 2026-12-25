@@ -234,11 +234,11 @@ test("commands has offline help and rejects request arguments", async () => {
   assert.equal(help.exitCode, 0);
   assert.match(help.stdout, /Usage: kalshi commands/);
   assert.match((await invoke(["--help"], {fetchImpl})).stdout, /^  commands +List/m);
-  for (const args of [["commands", "markets"], ["commands", "--limit", "1"], ["commands", "--help", "extra"]]) {
+  for (const args of [["commands", "markets"], ["commands", "--cursor", "next"], ["commands", "--help", "extra"]]) {
     const result = await invoke(args, {fetchImpl});
     assert.equal(result.exitCode, 2);
     assert.equal(result.stdout, "");
-    assert.equal(yamlErrorCode(result.stderr), args[1] === "--limit" ? "unknown_option" : "unexpected_argument");
+    assert.equal(yamlErrorCode(result.stderr), args[1] === "--cursor" ? "unknown_option" : "unexpected_argument");
   }
 });
 
@@ -290,7 +290,7 @@ test("commands rejects malformed local filters atomically without fetching", asy
     [["--group"], "missing_option_value"],
     [["--search=a", "--search=b"], "duplicate_option"],
     [["--group", "markets", "--group", "historical"], "duplicate_option"],
-    [["--limit", "1"], "unknown_option"],
+    [["--cursor", "next"], "unknown_option"],
     [["--no-search"], "invalid_argument"],
     [["markets"], "unexpected_argument"]
   ]) {
