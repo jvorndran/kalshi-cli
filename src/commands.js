@@ -530,7 +530,7 @@ export function rootHelp(version) {
     `kalshi ${version}`,
     "",
     "Public, unauthenticated, read-only Kalshi market data.",
-    "Deterministic YAML output; paginated lists default to 10 records and are capped at 64 KiB.",
+    "Deterministic YAML or JSON output; paginated lists default to 10 records and are capped at 64 KiB.",
     "",
     "Usage: kalshi <command> [options]",
     "",
@@ -539,6 +539,8 @@ export function rootHelp(version) {
     "  describe <command>                 Describe a command as YAML without a request.",
     "  plan <command> [options]           Validate and preview a request without fetching.",
     ...rows,
+    "",
+    "Global: --format yaml|json          Select structured output (default yaml); help and version stay text.",
     "",
     "Run kalshi <command> --help for command options."
   ].join("\n");
@@ -690,6 +692,7 @@ export function commandHelp(definition, planning = false) {
     ...(rows.length ? ["", "Options:", ...rows] : []),
     ...(definition.helpNotes?.length ? ["", "Notes:", ...definition.helpNotes.map((note) => `  ${note}`)] : []),
     "",
+    "  --format <yaml|json>".padEnd(42) + "Select structured output (default yaml); help stays text.",
     "  --help".padEnd(42) + "Show this help."
   ].join("\n");
 }

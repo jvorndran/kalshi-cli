@@ -66,6 +66,12 @@ test("packed artifact installs offline and exposes the kalshi executable", {time
     assert.match(plan.stdout, /^schema_version: 1\ncommand: plan\nrequest:/);
     assert.match(plan.stdout, /source_url: https:\/\/external-api\.kalshi\.com\/trade-api\/v2\/markets\?/);
 
+    const jsonPlan = await run(executable, ["plan", "markets", "--status", "open", "--format=json"], {cwd: installRoot});
+    assert.equal(jsonPlan.code, 0, jsonPlan.stderr);
+    assert.equal(jsonPlan.stderr, "");
+    assert.deepEqual(JSON.parse(jsonPlan.stdout).request.query, {limit: 10, status: "open"});
+    assert.equal(JSON.parse(jsonPlan.stdout).request.method, "GET");
+
     const weather = await run(executable, ["plan", "weather", "availability"], {cwd: installRoot});
     assert.equal(weather.code, 0, weather.stderr);
     assert.equal(weather.stderr, "");

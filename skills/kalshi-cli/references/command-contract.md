@@ -1,6 +1,10 @@
 # Kalshi CLI Command Contract
 
-The CLI uses the fixed base URL `https://external-api.kalshi.com/trade-api/v2`, public `GET` requests, deterministic YAML output, a 30-second timeout, a 20 MiB raw-response limit, and a 64 KiB formatted-output limit. It does not read Kalshi environment variables or accept arbitrary hosts, methods, headers, bodies, or paths. Successful and failed invocations each emit at most one newline-terminated YAML document on their designated stream.
+The CLI uses the fixed base URL `https://external-api.kalshi.com/trade-api/v2`, public `GET` requests, deterministic YAML or JSON output, a 30-second timeout, a 20 MiB raw-response limit, and a 64 KiB formatted-output limit. It does not read Kalshi environment variables or accept arbitrary hosts, methods, headers, bodies, or paths. Successful and failed invocations each emit at most one newline-terminated document on their designated stream.
+
+YAML is the default. The global `--format yaml|json` flag accepts a separate value or `--format=json`, before or after the command. It selects structured output for requests, offline `commands`, `describe`, and `plan`; help and version stay plain text. The flag is consumed locally and does not appear in request schemas, queries, or URLs. Invalid, missing, or duplicate format values fail locally. Errors use the most recently selected valid format, or YAML if none has been selected. Only one format flag is allowed.
+
+JSON uses the same envelope fields and embeds the original provider JSON as `data`, preserving numeric tokens, fixed-point strings, nulls, unknown fields, and order. Downstream readers must support the precision they need; ordinary JavaScript `JSON.parse` can round large integers or long decimals. Both formats end with one newline, enforce the formatted-output byte limit before writing stdout, and retain existing request and raw-response limits.
 
 ## Commands
 
