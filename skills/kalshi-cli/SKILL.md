@@ -5,7 +5,9 @@ description: Retrieve and preserve public, unauthenticated Kalshi series, events
 
 # Kalshi Public CLI
 
-Use `kalshi` as a narrow evidence-retrieval tool. It exposes only a fixed set of public `GET` endpoints and returns the provider response unchanged inside a deterministic YAML provenance envelope.
+Use `kalshi` as a narrow evidence-retrieval tool. It exposes only a fixed set of public `GET` endpoints and returns the provider response unchanged inside a deterministic YAML or JSON provenance envelope.
+
+YAML is the default. Use `--format json` or `--format=json` before or after the command for JSON on public requests, `commands`, `describe`, and `plan`; `--format yaml` selects YAML explicitly. Errors use the selected format, with YAML used until a valid format is selected. Help and version stay plain text. The flag is local output configuration and is absent from provider requests and request-option schemas. JSON preserves provider numeric tokens in `data`; use a precision-aware reader downstream.
 
 ## Workflow
 
@@ -19,7 +21,7 @@ Use `kalshi` as a narrow evidence-retrieval tool. It exposes only a fixed set of
    - Use `kalshi series fee-changes --series-ticker SERIES` for scheduled fee types, multipliers and effective times; add `--show-historical true` for past changes. This unpaginated public GET requires one safe series ticker and caps raw responses at 64 KiB. Preserve `series_fee_change_arr` as evidence; do not infer trading costs.
    - Run `kalshi series tags` to inspect the compact official category/tag index, then use `--category`, `--tags`, or `--min-updated-ts`; the CLI rejects an unfiltered full-catalog request because Kalshi does not paginate that route.
    - If a filtered series response exceeds its 64 KiB safety cap, refine the filter. Never work around the guard by fetching and truncating Kalshi data elsewhere.
-   - Narrow through `events` and `markets`. Their default page size is 10; request a larger `--limit` only when the additional records are needed, and split requests if the formatted YAML output cap is reached.
+   - Narrow through `events` and `markets`. Their default page size is 10; request a larger `--limit` only when the additional records are needed, and split requests if the formatted output cap is reached.
    - Verify the series, event, market ticker, title, close time, status, and resolution rules against the exact user question.
    - Stop at `unresolved_identity` when the game, contract side, threshold, or rules cannot be matched safely.
 
@@ -43,8 +45,8 @@ Use `kalshi` as a narrow evidence-retrieval tool. It exposes only a fixed set of
 4. Preserve provenance and provider precision.
    - Use `events multivariate --collection-ticker COLLECTION` to read existing combination events. Alternatively scope by `--series-ticker`; the two cannot be combined. Optional `--tickers` accepts at most 100, and `--with-nested-markets true` includes markets. Default page10 (1–200), explicit cursor, one public GET, no creation or implicit follow-up.
    - Discover multivariate collections with `collections --status open`, optionally scoped by `--associated-event-ticker` or `--series-ticker`. Use `collections get --collection-ticker COLLECTION` to inspect associated events, size/ordering constraints, and price ranges. Lists default to 10 (1–200) and continue only with an explicit cursor; both commands are public GETs that preserve provider values and never create a combination.
-   - Parse stdout and stderr as one newline-terminated YAML document. Retain `command`, `endpoint`, `query`, `source_url`, `requested_at`, `observed_at`, `response_sha256`, `count`, and unchanged `data`.
-   - Successful formatted YAML responses are capped at 64 KiB. A structured `output_too_large` error means the caller should narrow the filter, lower `--limit`, or shorten a candle range.
+   - Parse stdout and stderr as one newline-terminated document in the selected YAML or JSON format. Retain `command`, `endpoint`, `query`, `source_url`, `requested_at`, `observed_at`, `response_sha256`, `count`, and unchanged `data`.
+   - Successful formatted responses are capped at 64 KiB in either format. A structured `output_too_large` error means the caller should narrow the filter, lower `--limit`, or shorten a candle range.
    - Preserve fixed-point price, volume, and open-interest strings exactly. Convert them only in a separate, stated calculation.
    - Keep each response's caller-controlled cursor. Never invent `--all`, automatic pagination, or implicit retries. Leave nested markets, milestones, product metadata, and volume disabled unless the task needs them.
    - Store immutable raw captures outside version control unless the user explicitly authorizes a suitable artifact destination and provider terms permit redistribution.

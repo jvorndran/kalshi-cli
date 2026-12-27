@@ -5,7 +5,7 @@
 [![CodeQL](https://github.com/jvorndran/kalshi-cli/actions/workflows/codeql.yml/badge.svg)](https://github.com/jvorndran/kalshi-cli/actions/workflows/codeql.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-An agent-first, zero-dependency CLI for public Kalshi market data. It exposes a fixed, read-only set of discovery, market, orderbook, trade, candlestick, and historical endpoints as deterministic, newline-terminated YAML.
+An agent-first, zero-dependency CLI for public Kalshi market data. It exposes a fixed, read-only set of discovery, market, orderbook, trade, candlestick, and historical endpoints as deterministic, newline-terminated YAML or JSON.
 
 This is an independent community project. It is not affiliated with or endorsed by Kalshi.
 
@@ -115,7 +115,11 @@ data:
 
 The outer envelope belongs to this CLI. `data` is Kalshi's response, embedded without transforming provider values; precision-sensitive strings, nulls, unknown fields, and numeric lexemes are preserved. Strings that YAML could mistake for booleans, numbers, dates, or nulls are quoted. `count` describes the command's primary result, and `response_sha256` hashes the raw response bytes.
 
-Failures write one structured YAML document to stderr, leave stdout empty, and exit nonzero:
+YAML is the default. Pass `--format json` or `--format=json` before or after the command to select JSON for public requests, `commands`, `describe`, and `plan`. For example, `kalshi markets --status open --format json` returns the same envelope as JSON. `--format yaml` explicitly selects YAML. The flag changes output only and is never sent to Kalshi or included in request-option schemas. Help and version output stay plain text.
+
+JSON embeds the original provider JSON in `data`, preserving numeric tokens, fixed-point strings, nulls, and unknown fields. Use a precision-aware JSON reader downstream when numbers exceed your parser's native precision. Both formats retain the 64 KiB output cap and end with one newline.
+
+Failures write one structured document in the selected format to stderr, leave stdout empty, and exit nonzero. Format errors use YAML until a valid format has been selected:
 
 - Exit code `2`: invalid local invocation.
 - Exit code `1`: HTTP, network, timeout, response-size, or provider-response failure.
@@ -129,9 +133,9 @@ kalshi series tags
 kalshi series --category Sports --tags Football
 ```
 
-To prevent context flooding without altering Kalshi's response, `kalshi series` requires at least one of `--category`, `--tags`, or `--min-updated-ts` and caps the raw response at 64 KiB. A broader result fails with structured YAML on stderr and leaves stdout empty; refine the filter rather than receiving locally truncated provider data.
+To prevent context flooding without altering Kalshi's response, `kalshi series` requires at least one of `--category`, `--tags`, or `--min-updated-ts` and caps the raw response at 64 KiB. A broader result fails with a structured error on stderr and leaves stdout empty; refine the filter rather than receiving locally truncated provider data.
 
-Paginated event, market, and trade lists default to 10 records. The applied default appears in `query` and `source_url`; use `--limit` when a different page size is intentional. Every successful command also refuses to write more than 64 KiB of formatted YAML; split large market lists or candle ranges into separate requests.
+Paginated event, market, and trade lists default to 10 records. The applied default appears in `query` and `source_url`; use `--limit` when a different page size is intentional. Every successful command also refuses to write more than 64 KiB of formatted output; split large market lists or candle ranges into separate requests.
 
 Pagination is always explicit. Read the provider cursor from `data` and pass it to the next request:
 
@@ -169,7 +173,7 @@ A candle close or recent trade is historical evidence, not necessarily an execut
 
 ## Safety and scope
 
-The implementation fixes the host to `https://external-api.kalshi.com/trade-api/v2`, allows only documented public `GET` routes, rejects redirects, omits credentials, times out after 30 seconds, limits raw responses to 20 MiB, and limits successful formatted YAML output to 64 KiB.
+The implementation fixes the host to `https://external-api.kalshi.com/trade-api/v2`, allows only documented public `GET` routes, rejects redirects, omits credentials, times out after 30 seconds, limits raw responses to 20 MiB, and limits successful formatted output to 64 KiB.
 
 It does not provide:
 
