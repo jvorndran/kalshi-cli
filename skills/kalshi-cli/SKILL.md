@@ -12,6 +12,7 @@ YAML is the default. Use `--format json` or `--format=json` before or after the 
 ## Workflow
 
 1. Confirm the tool before retrieval.
+   - Narrow offline discovery with `commands --exclude-search TEXT` to omit a literal phrase from command names, summaries and endpoints. See the command contract for filter composition.
    - Use `kalshi exchange status` for public availability and `kalshi exchange schedule` for trading hours and maintenance windows when assessing an interruption. An inactive flag is data, not a command failure; these commands do not gate or retry other requests.
    - Run `kalshi --version` and the smallest relevant `--help` command.
    - If `kalshi` is unavailable, report that limitation. Do not replace it with an authenticated client, arbitrary HTTP wrapper, or trading SDK.

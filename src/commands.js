@@ -474,6 +474,7 @@ export const CATALOG_DEFINITION = {
       enum: commandGroups
     }),
     stringOption("search-mode", "search_mode", "Search a literal substring (default), every whitespace-delimited term, or any term across command names, summaries and endpoints.", {enum: ["substring", "all-terms", "any-term"]}),
+    stringOption("exclude-search", "exclude_search", "Exclude a case-insensitive literal substring in command names, summaries or endpoint templates (maximum 200 characters).", {maxLength: 200}),
     stringOption("search", "search", "Case-insensitive literal substring in command names, summaries or endpoint templates (maximum 200 characters).", {maxLength: 200}),
     stringOption("option-location", "option_location", "Keep commands with a path or query option; --option scopes it to one option.", {enum: ["path", "query"]}),
     stringOption("option-parameter", "option_parameter", "Keep commands with this exact provider parameter name; --option scopes it to one flag.", {
@@ -546,8 +547,9 @@ export function rootHelp(version) {
   ].join("\n");
 }
 
-export function commandCatalog({endpoint: requestedEndpoint, group, groups, exclude_groups, search, search_mode, option, options: requestedOptions, any_options, exclude_options, pagination, result_type, required_option, result_key, exclude_option, option_search, option_choice, option_type, option_location, option_parameter, option_ticker, option_repeated_query, option_csv, option_default, option_required, min_options, max_options, min_required_options, max_required_options, sort, offset, limit, details} = {}) {
+export function commandCatalog({endpoint: requestedEndpoint, group, groups, exclude_groups, search, search_mode, exclude_search, option, options: requestedOptions, any_options, exclude_options, pagination, result_type, required_option, result_key, exclude_option, option_search, option_choice, option_type, option_location, option_parameter, option_ticker, option_repeated_query, option_csv, option_default, option_required, min_options, max_options, min_required_options, max_required_options, sort, offset, limit, details} = {}) {
   const needle = search?.toLowerCase();
+  const excludedNeedle = exclude_search?.toLowerCase();
   const optionNeedle = option_search?.toLowerCase();
   const searchTerms = needle?.split(/\s+/).filter(Boolean);
   const definitions = COMMANDS.filter(({path, name, summary, endpoint, options, resultType, resultKey}) =>
@@ -586,6 +588,7 @@ export function commandCatalog({endpoint: requestedEndpoint, group, groups, excl
     (group === undefined || path[0] === group) &&
     (groups === undefined || groups.split(",").includes(path[0])) &&
     (exclude_groups === undefined || !exclude_groups.split(",").includes(path[0])) &&
+    (excludedNeedle === undefined || ![name, summary, endpoint].some(value => value.toLowerCase().includes(excludedNeedle))) &&
     (needle === undefined || (
       search_mode === "all-terms" ? searchTerms.every(term =>
         [name, summary, endpoint].some(value => value.toLowerCase().includes(term))) :
@@ -606,13 +609,14 @@ export function commandCatalog({endpoint: requestedEndpoint, group, groups, excl
     schema_version: 1,
     command: "commands",
     ...(details ? {details: true} : {}),
-    ...(requestedEndpoint === undefined && group === undefined && groups === undefined && exclude_groups === undefined && search === undefined && search_mode === undefined && option === undefined && requestedOptions === undefined && any_options === undefined && exclude_options === undefined && pagination === undefined && result_type === undefined && required_option === undefined && result_key === undefined && exclude_option === undefined && option_search === undefined && option_choice === undefined && option_type === undefined && option_location === undefined && option_parameter === undefined && option_ticker === undefined && option_repeated_query === undefined && option_csv === undefined && option_default === undefined && option_required === undefined && min_options === undefined && max_options === undefined && min_required_options === undefined && max_required_options === undefined && sort === undefined && offset === undefined && limit === undefined ? {} : {filters: {
+    ...(requestedEndpoint === undefined && group === undefined && groups === undefined && exclude_groups === undefined && search === undefined && search_mode === undefined && exclude_search === undefined && option === undefined && requestedOptions === undefined && any_options === undefined && exclude_options === undefined && pagination === undefined && result_type === undefined && required_option === undefined && result_key === undefined && exclude_option === undefined && option_search === undefined && option_choice === undefined && option_type === undefined && option_location === undefined && option_parameter === undefined && option_ticker === undefined && option_repeated_query === undefined && option_csv === undefined && option_default === undefined && option_required === undefined && min_options === undefined && max_options === undefined && min_required_options === undefined && max_required_options === undefined && sort === undefined && offset === undefined && limit === undefined ? {} : {filters: {
       ...(requestedEndpoint === undefined ? {} : {endpoint: requestedEndpoint}),
       ...(group === undefined ? {} : {group}),
       ...(groups === undefined ? {} : {groups}),
       ...(exclude_groups === undefined ? {} : {exclude_groups}),
       ...(search === undefined ? {} : {search}),
       ...(search_mode === undefined ? {} : {search_mode}),
+      ...(exclude_search === undefined ? {} : {exclude_search}),
       ...(option === undefined ? {} : {option}),
       ...(requestedOptions === undefined ? {} : {options: requestedOptions}),
       ...(any_options === undefined ? {} : {any_options}),
