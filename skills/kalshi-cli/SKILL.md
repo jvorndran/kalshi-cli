@@ -73,6 +73,8 @@ Use `kalshi weather calibrations --city miami` to inspect the complete published
 
 Use `kalshi markets --min-updated-ts 0 --max-updated-ts 100` for a bounded metadata-update window. The lower bound is exclusive and the upper bound inclusive, in non-negative safe-integer Unix seconds; equal bounds are accepted and reversed bounds fail locally. These timestamps track non-trading metadata changes, not quote updates. Either bound excludes event/ticker/status and other timestamp filters; optional `--series-ticker` requires `--mve-filter exclude`. Pagination remains caller-controlled with one public GET per invocation; provider data and order are unchanged.
 
+Use `kalshi commands --min-path-depth 2 --max-path-depth 2` to select two-word command paths offline; either inclusive bound can be used alone. See the command contract for composition and validation.
+
 Run `kalshi commands` to list the installed public GET commands as YAML. The catalog gives each command's path, summary, and endpoint template without making a request. Pass a listed command path to `kalshi describe` for its options.
 
 Use `kalshi commands --group historical --search candlesticks` to narrow the offline catalog. `--group` selects an exact top-level group; `--search` matches a case-insensitive literal substring in names, summaries, or endpoint templates (1–200 characters after trimming). Filters compose, preserve catalog order, and appear in `filters`; `count` reflects matches, including zero with `commands: []`. Request flags remain invalid here. `kalshi commands --help` lists valid groups.
