@@ -50,3 +50,17 @@ test("depth rejects invalid or reversed bounds offline and stays catalog-only", 
   const help = (await invoke(["--help"])).stdout;
   assert.match(help, /--min-path-depth/); assert.match(help, /--max-path-depth/);
 });
+
+test("depth composes with scoped exclusion and reversed paging", async () => {
+  const expected = COMMANDS.filter(c => c.path[0] === "markets" && c.path.length === 2 && !c.name.includes("orderbook"))
+    .sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0).reverse();
+  const r = await invoke(["--group=markets", "--min-path-depth=2", "--max-path-depth=2",
+    "--search-field=name", "--exclude-search=orderbook", "--sort=name", "--reverse", "--offset=1", "--limit=2", "--format=json"]);
+  assert.equal(r.exitCode, 0, r.stderr);
+  const output = JSON.parse(r.stdout);
+  assert.equal(output.total_count, expected.length);
+  assert.deepEqual(output.commands.map(c => c.command), expected.slice(1, 3).map(c => c.name));
+  assert.equal(output.filters.reverse, true);
+  assert.equal(output.filters.min_path_depth, 2);
+  assert.equal(output.filters.max_path_depth, 2);
+});
